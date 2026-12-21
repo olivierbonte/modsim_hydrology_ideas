@@ -153,14 +153,26 @@ Physical constants
 ## MITgcm/Speedy
 
 *Alternative land surface model with 2 soil layers*
+
 See [MITgcm `land` package](https://mitgcm.readthedocs.io/en/latest/phys_pkgs/land.html) and [SpeedyWeather.jl](https://speedyweather.github.io/SpeedyWeatherDocumentation/dev/land#LandBucketTemperature) for details
+
+## Possible experiments
+
+- Sensitivity analysis (local or global) of different fluxes to the parameters
+- Change the parameters to represent different vegetation types than the default grass (see e.g. [Shuttleworth (2012)](https://doi.org/10.1002/9781119951933) or [De Arellano et al. (2015)](https://doi.org/10.1017/CBO9781316117422) for parameter values)
+- Investigate how to set the initial condition for $W$: steady-state, spin-up, time until convergence from different initial conditions...
+
+## Open questsions
+
+- Forcing data: real (ERA5) or synthetic (e.g. [Insolation.jl](https://github.com/CliMA/Insolation.jl) for top of atmosphere radiation, sine wave for temperature, precipitation as Poisson process, etc.) data? Real data has the challenge of interpolation in a way that works with the solvers (smooth interpolation or forcing the solver to stop when the forcing changes from one time window to the next). 
+- Observed fluxes ($R_n$, $H$, $LE$) for a calibration exercise? 
 
 # Rainfall-runoff model
 
-2 interesting routes:
+Another simple type of models in the realm of environmental modelling. 
 
 - Combine snow and soil moisture with an ODE version of EXP-Hydro as used in [Höge et al. 2022 HESS](https://doi.org/10.5194/hess-26-5085-2022) with smoothing as in [Kavetski et al. 2007](https://doi.org/10.1029/2006WR005195).
-- Kirchner (2009) WRR "Catchments as simple dynamical systems" could be interesting to recreate aspects from https://doi.org/10.1029/2008WR006912 
+- [Kirchner (2009)](https://doi.org/10.1029/2008WR006912 ) "Catchments as simple dynamical systems" could be interesting to recreate aspects from given some set of forcing and observed discharge data form a flemish catchment (e.g. from the [hydrological modelling course](https://github.com/h-cel/hydrological-modelling) in the 1st master)
 
 
 
