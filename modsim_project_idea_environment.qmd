@@ -155,29 +155,6 @@ Physical constants
 *Alternative land surface model with 2 soil layers*
 See [MITgcm `land` package](https://mitgcm.readthedocs.io/en/latest/phys_pkgs/land.html) and [SpeedyWeather.jl](https://speedyweather.github.io/SpeedyWeatherDocumentation/dev/land#LandBucketTemperature) for details
 
-$$
-\Delta z1·C_1·\frac{dT_{g1}}{dt} = G − \frac{λ(T_{g1}−T_{g2})}{(\Delta 1+ \Delta z2)/2}
-$$
-
-$$
-\Delta z2·C_2·\frac{d_{g2}}{dt} = \frac{λ(T_{g1}−T_{g2})}{( \Delta z1+ \Delta z2)/2}
-$$
-
-$C_1$ and $C_2$ are heat capacities in function of soil water content (see $W_1$ and $W_2$), $λ$ is the thermal conductivity, $G$ is the ground heat flux, and $\Delta z1$ and $\Delta z2$ are the thickness of the two soil layers.
-
-For the hydrology, define $\gamma$ as the maximum water content per meter of soil [m^3^ / m^3^]. $f_i = \gamma \Delta z_i$ is the maximum water content of layer $i$ [m], and $W_i$ is the relative water content of layer $i$ [0,1]. The water balance equations are with $S_i = f_i·W_i$ the water storage in layer $i$ [m]:
-$$
-\frac{dS_1}{dt} = P − E − R − D
-$$
-$$
-\frac{dS_2}{dt} = D − L
-$$
-
-with 
-
-- interlayer exchange $D = f1·(W1 − W2)/τ$
-- drainage $L = k·W_2^c$
-
 # Rainfall-runoff model
 
 2 interesting routes:
