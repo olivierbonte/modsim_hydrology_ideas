@@ -1,0 +1,190 @@
+---
+title: "Ideas for model formulation for Modsim"
+format:
+    html:
+        code-fold: true
+        embed-resources: true
+    pdf:
+        toc: true
+author: Olivier Bonte
+engine: julia
+date: today
+---
+
+Goal: come up with a simple model for students in Modsim
+
+# Land surface model
+
+## Bucket model
+
+Snow-free version of a bucket model, inspiration taken from [ClimaLand.jl](https://clima.github.io/ClimaLand.jl/dev/generated/standalone/Bucket/bucket_tutorial/), which in its turn took inspiration from [Milly & Shmakin (2002)](https://doi.org/10.1175/1525-7541(2002)003%3C0283:GMOLWA%3E2.0.CO;2). Sign convention: fluxes **into the land are positive**. 
+
+State variable: soil water $W$ [m]. 
+Surface temperature $T_s$ [K] is an algebraic variable (no heat storage) 
+Therefore this is an DAE system. 
+
+### Water
+
+$$
+\frac{dW}{dt} = P - E - R
+$$
+
+Contrary to the usual bucket formulation, runoff ($R$) is precipitation ($P$) falling on the saturated area fraction $A_s$ ([Clark et al. 2008](https://doi.org/10.1029/2007WR006735), FUSE, eq. 9b; originally from the VIC model of [Wood et al. 1992](https://doi.org/10.1029/91JD01786)):
+
+$$
+A_s(W) = 1-\left(1-\frac{W}{W_f}\right)^{b}
+\qquad
+R = P A_s(W)
+$$
+
+$$
+E = \frac{\beta(W)}{\rho_l} E_0 
+\qquad
+E_0 = \rho_a C_h u\left(q_{sat}(T_s) - q_a\right)
+\qquad
+\beta = \min{\Big(1,\frac{W}{0.75\,W_f}\Big)}
+$$
+
+
+### Energy (algebraic constraint)
+
+$T_s$ is the root of the surface energy balance at every instant:
+
+$$
+0 = R_n - G - H - LE
+$$
+
+$$
+\begin{align}
+R_n &= SW_{in} - SW_{out} + LW_{in} - LW_{out} \\
+&= SW_{in} - \alpha SW_{in} + LW_{in} -(\varepsilon \sigma T_s^4 + (1 - \varepsilon) LW_{in})\\
+&= (1-\alpha)\,SW_{in} + \varepsilon\, LW_{in} - \varepsilon\,\sigma T_s^4 \\ 
+G &= c_G R_n \\
+H &= \rho_a c_p C_h u\,(T_s - T_a) \\ 
+LE &= \rho_l L_v E
+\end{align}
+$$
+
+
+### Nomenclature
+
+States (prognostic)
+
+| symbol | name | unit |
+|---|---|---|
+| $W$ | soil water storage (bucket content) | m |
+
+Algebraic variable
+
+| symbol | name | unit |
+|---|---|---|
+| $T_s$ | surface (skin) temperature | K |
+
+Fluxes and derived quantities
+
+| symbol | name | unit |
+|---|---|---|
+| $R$ | runoff | m s^-1^ |
+| $A_s$ | saturated area fraction | – |
+| $E$ | actual evaporation (water-equivalent depth flux) | m s^-1^ |
+| $E_0$ | potential evaporation (mass flux) at $T_s$ | kg m^-2^ s^-1^ |
+| $\beta$ | soil moisture stress factor (evaporation efficiency) | – |
+| $q_{sat}(T_s)$ | saturation specific humidity at $T_s$ | kg kg^-1^ |
+| $R_n$ | net radiation | W m^-2^ |
+| $G$ | ground heat flux | W m^-2^ |
+| $H$ | sensible heat flux | W m^-2^ |
+| $LE$ | latent heat flux | W m^-2^ |
+
+Forcing (time series)
+
+| symbol | name | unit |
+|---|---|---|
+| $P$ | precipitation | m s^-1^ |
+| $SW_{in}$ | incoming (downwelling) shortwave radiation | W m^-2^ |
+| $LW_{in}$ | incoming (downwelling) longwave radiation | W m^-2^ |
+| $T_a$ | air temperature at 2 m | K |
+| $q_a$ | specific humidity at 2 m | kg kg^-1^ |
+| $u$ | wind speed at 2 m | m s^-1^ |
+
+We assume that wind, temperature and humidity are measured at 2 m height, but this can be changed as long as $C_h$ is recalculated accordingly.
+
+Parameters. Below a possible set, assuming grass as vegetation type. 
+
+| symbol | name | value | unit | note |
+|---|---|---|---|---|
+| $W_f$ | bucket capacity | 0.2 | m | [ClimaLand default](https://github.com/CliMA/ClimaParams.jl/blob/ec58dc401e73f0971d22152c0762d325eee04d01/src/parameters.toml#L3660) |
+| $b$ | saturated area exponent | 0.2 | – | FUSE calibration range 0.001–3 ([Clark et al. 2008](https://doi.org/10.1029/2007WR006735)) |
+| $0.75$ | critical fraction of $W_f$ for $\beta = 1$ | 0.75 | – | [ClimaLand default](https://github.com/CliMA/ClimaParams.jl/blob/ec58dc401e73f0971d22152c0762d325eee04d01/src/parameters.toml#L3670) |
+| $\alpha$ | surface albedo | 0.23 | – | grass reference from [FAO-56](https://www.fao.org/4/x0490e/x0490e07.htm#concepts) |
+| $\varepsilon$ | surface emissivity | 0.98 | – | Default value from [Maes et al. 2019](https://doi.org/10.5194/hess-23-925-2019) |
+| $c_G$ | ground heat flux fraction $G/R_n$ | 0.1 (day) and 0.5 (night) | – | [FAO-56](https://www.fao.org/4/x0490e/x0490e07.htm#radiation) hourly equation 45 and 46 |
+| $C_h$ | bulk transfer coefficient for heat and water vapour | See below | – | FAO-56 reference grass, forcing at 2 m (see below for details) |
+
+Bulk transfer coefficient for heat and water vapour $C_h$ from the neutral logarithmic profile ([Thom 1971](https://doi.org/10.1002/qj.49709841510) as in [FAO-56](https://www.fao.org/4/x0490e/x0490e06.htm#aerodynamic%20resistance%20(ra)), eq. 4, with $r_a = 1/(C_h u)$):
+
+$$
+C_h = \frac{\kappa^2}{\ln\!\left(\dfrac{z_m - d}{z_{0m}}\right)\ln\!\left(\dfrac{z_h - d}{z_{0h}}\right)},\qquad
+d = \tfrac{2}{3}h_c,\quad z_{0m} = 0.123\,h_c,\quad z_{0h} = 0.1\,z_{0m}
+$$
+
+```{julia}
+κ = 0.41          # von Kármán constant [-]
+h_c = 0.12          # canopy height, FAO-56 reference grass [m]
+z_m = 2.0           # wind measurement height [m]
+z_h = 2.0           # T_a, q_a measurement height [m]
+d = 2/3 * h_c     # zero-plane displacement height [m]
+z_0m = 0.123 * h_c   # roughness length for momentum [m]
+z_0h = 0.1 * z_0m    # roughness length for heat and vapour [m]
+
+C_h = κ^2 / (log((z_m - d) / z_0m) * log((z_h - d) / z_0h))
+println("C_h = $(round(C_h, sigdigits=3)),  r_a = 1/(C_h u) = $(round(Int, 1/C_h))/u s m^-1")
+```
+
+Physical constants
+
+| symbol | name | value | unit | note |
+|---|---|---|---|---|
+| $\sigma$ | Stefan–Boltzmann constant | 5.67×10^-8^ | W m^-2^ K^-4^ | |
+| $\rho_a$ | air density | 1.225 | kg m^-3^ |  [ClimaLand.jl default](https://github.com/CliMA/ClimaParams.jl/blob/ec58dc401e73f0971d22152c0762d325eee04d01/src/parameters.toml#L1792)|
+| $\rho_l$ | liquid water density | 1000 | kg m^-3^ | |
+| $c_p$ | specific heat of air at constant pressure | 1004.5 | J kg^-1^ K^-1^ | [ClimaLand.jl default](https://github.com/CliMA/ClimaParams.jl/blob/ec58dc401e73f0971d22152c0762d325eee04d01/src/parameters.toml#L112)|
+| $L_v$ | latent heat of vaporization | 2.508×10^6^ | J kg^-1^ | [ClimaLand.jl default](https://github.com/CliMA/ClimaParams.jl/blob/ec58dc401e73f0971d22152c0762d325eee04d01/src/parameters.toml#L217)|
+
+## MITgcm/Speedy
+
+*Alternative land surface model with 2 soil layers*
+See [MITgcm `land` package](https://mitgcm.readthedocs.io/en/latest/phys_pkgs/land.html) and [SpeedyWeather.jl](https://speedyweather.github.io/SpeedyWeatherDocumentation/dev/land#LandBucketTemperature) for details
+
+$$
+\Delta z1·C_1·\frac{dT_{g1}}{dt} = G − \frac{λ(T_{g1}−T_{g2})}{(\Delta 1+ \Delta z2)/2}
+$$
+
+$$
+\Delta z2·C_2·\frac{d_{g2}}{dt} = \frac{λ(T_{g1}−T_{g2})}{( \Delta z1+ \Delta z2)/2}
+$$
+
+$C_1$ and $C_2$ are heat capacities in function of soil water content (see $W_1$ and $W_2$), $λ$ is the thermal conductivity, $G$ is the ground heat flux, and $\Delta z1$ and $\Delta z2$ are the thickness of the two soil layers.
+
+For the hydrology, define $\gamma$ as the maximum water content per meter of soil [m^3^ / m^3^]. $f_i = \gamma \Delta z_i$ is the maximum water content of layer $i$ [m], and $W_i$ is the relative water content of layer $i$ [0,1]. The water balance equations are with $S_i = f_i·W_i$ the water storage in layer $i$ [m]:
+$$
+\frac{dS_1}{dt} = P − E − R − D
+$$
+$$
+\frac{dS_2}{dt} = D − L
+$$
+
+with 
+
+- interlayer exchange $D = f1·(W1 − W2)/τ$
+- drainage $L = k·W_2^c$
+
+# Rainfall-runoff model
+
+2 interesting routes:
+
+- Combine snow and soil moisture with an ODE version of EXP-Hydro as used in [Höge et al. 2022 HESS](https://doi.org/10.5194/hess-26-5085-2022) with smoothing as in [Kavetski et al. 2007](https://doi.org/10.1029/2006WR005195).
+- Kirchner (2009) WRR "Catchments as simple dynamical systems" could be interesting to recreate aspects from https://doi.org/10.1029/2008WR006912 
+
+
+
+
